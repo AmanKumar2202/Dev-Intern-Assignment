@@ -207,3 +207,34 @@ export function QuickActionsScreen() {
     expect(puckDataToJsxVolt(data, 'Bare')).not.toContain('Page');
   });
 });
+
+describe('regression: Bug #3 — fixture imports grouped by module', () => {
+  // PricingTable with notes:true needs fixtures from two different modules.
+  // Previously the loop used fixtureNames[0]'s module for every fixture,
+  // so SAMPLE_TARIFF_NOTES ended up imported from the wrong path.
+  it('fixtures from different modules each get their own import line', () => {
+    const data: Data = {
+      content: [
+        {
+          type: 'PricingTable',
+          props: { id: 'pt', showMember: true, idleFeePerMin: 0.4, notes: true },
+        },
+      ],
+      root: { props: {} },
+    };
+    const jsx = puckDataToJsxVolt(data, 'Station detail');
+
+    expect(jsx).toContain(
+      "import { SAMPLE_PRICE_BANDS } from '../components/data';",
+    );
+    expect(jsx).toContain(
+      "import { SAMPLE_TARIFF_NOTES } from '../components/tariffs';",
+    );
+    expect(jsx).not.toMatch(
+      /import\s*\{[^}]*SAMPLE_TARIFF_NOTES[^}]*\}\s*from\s*'\.\.\/components\/data'/,
+    );
+    expect(jsx).not.toMatch(
+      /import\s*\{[^}]*SAMPLE_PRICE_BANDS[^}]*\}\s*from\s*'\.\.\/components\/tariffs'/,
+    );
+  });
+});

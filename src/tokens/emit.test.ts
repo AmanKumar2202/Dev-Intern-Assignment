@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildSemanticTokens } from './brand';
+import type { BrandDefinition } from './brand';
 import { cssVarName, emitLayer, mergeEmitted, resolveTokenValue } from './emit';
 import { GLOBAL_TOKENS } from './global';
 import type { TokenLayerDef } from './types';
@@ -159,5 +161,39 @@ describe('GLOBAL_TOKENS integrity', () => {
     expect(byPath.get('space.3')!.value).toBe(12);
     expect(byPath.get('radius.6')!.value).toBe(16);
     expect(byPath.has('font-size.9')).toBe(true);
+  });
+});
+
+describe('mergeEmitted layer precedence (regression: Bug #1 — gray tint)', () => {
+  // semantic must come after globalTokens so brand-tinted grays win over fixed neutrals.
+  const base: BrandDefinition = {
+    name: 'Test',
+    accentHex: '#00c16a',
+    grayTint: 'sand',
+    radius: 'medium',
+    scaling: 1,
+    fontFamily: 'system-ui',
+    panelStyle: 'solid',
+  };
+
+  it('semantic layer gray values override global layer gray values', () => {
+    const sandSemantic = buildSemanticTokens({ ...base, grayTint: 'sand' });
+    const sandMerged = mergeEmitted(emitLayer(GLOBAL_TOKENS), emitLayer(sandSemantic));
+    const globalGray9Light = emitLayer(GLOBAL_TOKENS).light['--ev-gray-9'];
+    expect(sandMerged.light['--ev-gray-9']).not.toBeUndefined();
+    expect(sandMerged.light['--ev-gray-9']).not.toBe(globalGray9Light);
+  });
+
+  it('different gray tints produce different emitted gray values', () => {
+    const sandMerged = mergeEmitted(
+      emitLayer(GLOBAL_TOKENS),
+      emitLayer(buildSemanticTokens({ ...base, grayTint: 'sand' })),
+    );
+    const mauveMerged = mergeEmitted(
+      emitLayer(GLOBAL_TOKENS),
+      emitLayer(buildSemanticTokens({ ...base, grayTint: 'mauve' })),
+    );
+    expect(sandMerged.light['--ev-gray-9']).not.toBe(mauveMerged.light['--ev-gray-9']);
+    expect(sandMerged.dark['--ev-gray-9']).not.toBe(mauveMerged.dark['--ev-gray-9']);
   });
 });
