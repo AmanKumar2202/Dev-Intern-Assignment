@@ -144,3 +144,24 @@ describe('motion tier back-referencing', () => {
     );
   });
 });
+
+describe('regression: Bug #2 — StationListCard selected state', () => {
+  // molecules.css was absent from cssFiles so the contract test never scanned it,
+  // letting the --ev-card-selected-boder typo go undetected.
+  it('molecules.css uses the correct --ev-card-selected-border variable (not the former typo)', () => {
+    const css = readFileSync(
+      join(process.cwd(), 'src/components/molecules/molecules.css'),
+      'utf8',
+    );
+    expect(css).toContain('var(--ev-card-selected-border)');
+    expect(css).not.toContain('var(--ev-card-selected-boder)');
+  });
+
+  it('--ev-card-selected-border token is emitted by the Volt component token model', () => {
+    const token = COMPONENT_TOKENS.tokens.find(
+      (t) => t.path === 'card.selected-border',
+    );
+    expect(token, 'card.selected-border token must exist').toBeDefined();
+    expect(token!.alias).toEqual({ layer: 'semantic', path: 'accent.9' });
+  });
+});
